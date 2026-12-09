@@ -4,27 +4,27 @@ Technology choices for the Proton Mail MCP server (working name: `proton-mail-mc
 
 ## Summary
 
-| Layer | Choice | Why |
-|---|---|---|
-| Language | TypeScript (strict mode) | Most mature official MCP SDK; type safety for tool schemas |
-| Runtime | Node.js 22 LTS (or newer LTS) | Ships with Claude Desktop extensions; works with `npx` |
-| MCP SDK | `@modelcontextprotocol/sdk` v1.x (stable) | Official SDK. v2 is in beta; migrate once it is stable |
-| Transport | stdio | Claude Desktop launches local servers over stdio |
-| Mail access | Proton Mail Bridge (IMAP + SMTP on localhost) | The only supported way to reach Proton mail with standard protocols. Needs a paid plan |
-| IMAP client | `imapflow` | Modern, promise-based, supports IDLE, search, flags, folders |
-| SMTP client | `nodemailer` | De facto standard for sending mail in Node |
-| MIME parsing | `mailparser` | Turns raw messages into text, HTML, and attachments |
-| HTML to text | `html-to-text` | Keeps message bodies short and readable for Claude |
-| Calendar parsing | `node-ical` or `ical.js` | Reads `.ics` invites and shared calendar links |
-| Input validation | `zod` | Used by the MCP SDK for tool input schemas |
-| Config and secrets | Env vars + OS keychain (`@napi-rs/keyring` or similar) | Bridge password never stored in plain text |
-| Logging | `pino`, written to stderr only | stdout is reserved for the MCP protocol |
-| Testing | `vitest` + a local test IMAP/SMTP server (GreenMail in Docker) | Run the full suite without a real Proton account |
-| Lint and format | ESLint + Prettier (or Biome) | Consistent style for contributors |
-| Build | `tsup` (or plain `tsc`) | Single bundled output for npm and the extension |
-| Packaging | npm package + `.mcpb` Claude Desktop extension | `npx` for developers, one-click install for everyone else |
-| CI | GitHub Actions | Lint, type check, test, and release on tag |
-| License | MIT | Simple and permissive, common for MCP servers |
+| Layer              | Choice                                                         | Why                                                                                    |
+| ------------------ | -------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Language           | TypeScript (strict mode)                                       | Most mature official MCP SDK; type safety for tool schemas                             |
+| Runtime            | Node.js 22 LTS (or newer LTS)                                  | Ships with Claude Desktop extensions; works with `npx`                                 |
+| MCP SDK            | `@modelcontextprotocol/sdk` v1.x (stable)                      | Official SDK. v2 is in beta; migrate once it is stable                                 |
+| Transport          | stdio                                                          | Claude Desktop launches local servers over stdio                                       |
+| Mail access        | Proton Mail Bridge (IMAP + SMTP on localhost)                  | The only supported way to reach Proton mail with standard protocols. Needs a paid plan |
+| IMAP client        | `imapflow`                                                     | Modern, promise-based, supports IDLE, search, flags, folders                           |
+| SMTP client        | `nodemailer`                                                   | De facto standard for sending mail in Node                                             |
+| MIME parsing       | `mailparser`                                                   | Turns raw messages into text, HTML, and attachments                                    |
+| HTML to text       | `html-to-text`                                                 | Keeps message bodies short and readable for Claude                                     |
+| Calendar parsing   | `node-ical` or `ical.js`                                       | Reads `.ics` invites and shared calendar links                                         |
+| Input validation   | `zod`                                                          | Used by the MCP SDK for tool input schemas                                             |
+| Config and secrets | Env vars + OS keychain (`@napi-rs/keyring` or similar)         | Bridge password never stored in plain text                                             |
+| Logging            | `pino`, written to stderr only                                 | stdout is reserved for the MCP protocol                                                |
+| Testing            | `vitest` + a local test IMAP/SMTP server (GreenMail in Docker) | Run the full suite without a real Proton account                                       |
+| Lint and format    | ESLint + Prettier (or Biome)                                   | Consistent style for contributors                                                      |
+| Build              | `tsup` (or plain `tsc`)                                        | Single bundled output for npm and the extension                                        |
+| Packaging          | npm package + `.mcpb` Claude Desktop extension                 | `npx` for developers, one-click install for everyone else                              |
+| CI                 | GitHub Actions                                                 | Lint, type check, test, and release on tag                                             |
+| License            | MIT                                                            | Simple and permissive, common for MCP servers                                          |
 
 ## Proton Mail Bridge facts the design relies on
 

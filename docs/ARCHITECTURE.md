@@ -50,21 +50,21 @@ Rule of thumb: tools depend on services, services depend on adapters, and nothin
 
 ### Tools
 
-| Tool | Does | Side effects |
-|---|---|---|
-| `list_folders` | Lists folders and labels with unread counts | None |
-| `search_messages` | Search by sender, recipient, subject, text, date range, folder, unread, has attachment | None |
-| `get_message` | One message: headers, cleaned body, attachment list | None |
-| `get_thread` | All messages in a conversation, oldest first | None |
-| `get_attachment` | Returns an attachment's text, or saves it to a user-chosen folder | Optional file write |
-| `mark_messages` | Read or unread, starred or not | Changes flags |
-| `move_messages` | Move to a folder, archive, or trash | Moves mail |
-| `apply_labels` / `remove_labels` | Add or remove Proton labels | Changes labels |
-| `create_label` / `create_folder` | Make a new label or folder | Creates |
-| `create_draft` | Save a new message or reply to Drafts | Writes a draft |
-| `send_message` | Send a new message, reply, or forward | **Sends mail** |
-| `search_contacts` | People you've emailed, built from headers | None |
-| `list_calendar_events` | Events from `.ics` invites in mail and from configured share links | None |
+| Tool                             | Does                                                                                   | Side effects        |
+| -------------------------------- | -------------------------------------------------------------------------------------- | ------------------- |
+| `list_folders`                   | Lists folders and labels with unread counts                                            | None                |
+| `search_messages`                | Search by sender, recipient, subject, text, date range, folder, unread, has attachment | None                |
+| `get_message`                    | One message: headers, cleaned body, attachment list                                    | None                |
+| `get_thread`                     | All messages in a conversation, oldest first                                           | None                |
+| `get_attachment`                 | Returns an attachment's text, or saves it to a user-chosen folder                      | Optional file write |
+| `mark_messages`                  | Read or unread, starred or not                                                         | Changes flags       |
+| `move_messages`                  | Move to a folder, archive, or trash                                                    | Moves mail          |
+| `apply_labels` / `remove_labels` | Add or remove Proton labels                                                            | Changes labels      |
+| `create_label` / `create_folder` | Make a new label or folder                                                             | Creates             |
+| `create_draft`                   | Save a new message or reply to Drafts                                                  | Writes a draft      |
+| `send_message`                   | Send a new message, reply, or forward                                                  | **Sends mail**      |
+| `search_contacts`                | People you've emailed, built from headers                                              | None                |
+| `list_calendar_events`           | Events from `.ics` invites in mail and from configured share links                     | None                |
 
 Each tool sets the MCP annotations (`readOnlyHint`, `destructiveHint`) so Claude Desktop can show the right approval prompts.
 
@@ -99,14 +99,14 @@ Each tool sets the MCP annotations (`readOnlyHint`, `destructiveHint`) so Claude
 
 ## Configuration
 
-| Variable | Default | Purpose |
-|---|---|---|
-| `PROTON_BRIDGE_HOST` | `127.0.0.1` | Bridge host |
-| `PROTON_BRIDGE_IMAP_PORT` | `1143` | IMAP port |
-| `PROTON_BRIDGE_SMTP_PORT` | `1025` | SMTP port |
-| `PROTON_BRIDGE_USERNAME` | (required) | Bridge username, usually your address |
-| `PROTON_BRIDGE_PASSWORD` | (required, or keychain) | The password Bridge generates |
-| `PROTON_BRIDGE_CERT_PATH` | (optional) | Bridge's exported TLS certificate |
-| `PROTON_MCP_ALLOW_SEND` | `false` | Turn on real sending |
-| `PROTON_MCP_SEND_ALLOWLIST` | (empty) | Optional list of allowed recipients or domains |
-| `PROTON_MCP_CALENDAR_URLS` | (empty) | Calendar share links to read |
+| Variable                    | Default                 | Purpose                                        |
+| --------------------------- | ----------------------- | ---------------------------------------------- |
+| `PROTON_BRIDGE_HOST`        | `127.0.0.1`             | Bridge host                                    |
+| `PROTON_BRIDGE_IMAP_PORT`   | `1143`                  | IMAP port                                      |
+| `PROTON_BRIDGE_SMTP_PORT`   | `1025`                  | SMTP port                                      |
+| `PROTON_BRIDGE_USERNAME`    | (required)              | Bridge username, usually your address          |
+| `PROTON_BRIDGE_PASSWORD`    | (required, or keychain) | The password Bridge generates                  |
+| `PROTON_BRIDGE_CERT_PATH`   | (optional)              | Bridge's exported TLS certificate              |
+| `PROTON_MCP_ALLOW_SEND`     | `false`                 | Turn on real sending                           |
+| `PROTON_MCP_SEND_ALLOWLIST` | (empty)                 | Optional list of allowed recipients or domains |
+| `PROTON_MCP_CALENDAR_URLS`  | (empty)                 | Calendar share links to read                   |
