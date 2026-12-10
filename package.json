@@ -1,6 +1,6 @@
 {
   "name": "@biferdou/proton-mail-mcp",
-  "version": "0.1.0",
+  "version": "0.4.0",
   "description": "MCP server that lets Claude read, search, organize and send Proton Mail through Proton Mail Bridge",
   "license": "MIT",
   "author": "Ayoub (https://github.com/biferdou)",
@@ -21,20 +21,27 @@
   "bin": {
     "proton-mail-mcp": "dist/index.js"
   },
+  "homepage": "https://github.com/biferdou/proton-mail-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/biferdou/proton-mail-mcp/issues"
+  },
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "provenance": true
   },
   "files": [
-    "dist",
+    "dist/**/*.js",
     "README.md",
+    "SECURITY.md",
     "LICENSE"
   ],
   "engines": {
-    "node": ">=22"
+    "node": ">=20.19.0"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "build:mcpb": "node scripts/build-mcpb.mjs",
+    "smoke:mcpb": "node scripts/smoke-bundle.mjs",
     "dev": "tsc -p tsconfig.build.json --watch",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
@@ -49,8 +56,10 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
     "html-to-text": "^10.0.1",
+    "ical.js": "^2.2.1",
     "imapflow": "^2.12.2",
     "mailparser": "^3.15.4",
+    "nodemailer": "^10.6.6",
     "pino": "^10.4.0",
     "zod": "^4.6.7"
   },

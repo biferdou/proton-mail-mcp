@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { BridgeImapAdapter } from "./adapters/imap.js";
+import { BridgeSmtpAdapter } from "./adapters/smtp.js";
 import { loadConfig } from "./config.js";
 import { createServer } from "./server.js";
 import { UserFacingError } from "./util/errors.js";
@@ -11,10 +12,19 @@ async function main(): Promise<void> {
   // The IMAP connection opens lazily on the first tool call, so Claude Desktop
   // can start the server even if Bridge isn't running yet.
   const imap = new BridgeImapAdapter(config.bridge);
-  const server = createServer(imap, { downloadDir: config.downloadDir });
+  const smtp = new BridgeSmtpAdapter(config.bridge);
+  const server = createServer(imap, smtp, {
+    downloadDir: config.downloadDir,
+    dataDir: config.dataDir,
+    send: config.send,
+    attachDirs: config.attachDirs,
+    calendarUrls: config.calendarUrls,
+    username: config.bridge.username,
+  });
 
   const shutdown = async () => {
     await imap.close();
+    await smtp.close();
     await server.close();
     process.exit(0);
   };

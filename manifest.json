@@ -2,8 +2,8 @@
   "manifest_version": "0.3",
   "name": "proton-mail-mcp",
   "display_name": "Proton Mail (via Bridge)",
-  "version": "0.1.0",
-  "description": "Search and read your Proton Mail through Proton Mail Bridge on this computer.",
+  "version": "0.4.0",
+  "description": "Search, read, organize and (when you allow it) send your Proton Mail through Proton Mail Bridge on this computer.",
   "long_description": "Connects Claude to Proton Mail Bridge running on your own computer, so your mail never passes through a third-party server. Unofficial project, not affiliated with Proton AG.\n\nYou need a paid Proton plan and Proton Mail Bridge installed and signed in. In the setup form, enter the username and password that Bridge shows for your account (not your Proton account password).",
   "author": {
     "name": "Ayoub",
@@ -31,7 +31,11 @@
         "PROTON_BRIDGE_IMAP_PORT": "${user_config.imap_port}",
         "PROTON_BRIDGE_SMTP_PORT": "${user_config.smtp_port}",
         "PROTON_BRIDGE_CERT_PATH": "${user_config.cert_path}",
-        "PROTON_MCP_DOWNLOAD_DIR": "${user_config.download_dir}"
+        "PROTON_MCP_DOWNLOAD_DIR": "${user_config.download_dir}",
+        "PROTON_MCP_ALLOW_SEND": "${user_config.allow_send}",
+        "PROTON_MCP_SEND_ALLOWLIST": "${user_config.send_allowlist}",
+        "PROTON_MCP_ATTACH_DIRS": "${user_config.attach_dir}",
+        "PROTON_MCP_CALENDAR_URLS": "${user_config.calendar_urls}"
       }
     }
   },
@@ -55,12 +59,52 @@
     {
       "name": "get_attachment",
       "description": "Shows a text or image attachment, or saves any attachment to your download folder"
+    },
+    {
+      "name": "mark_messages",
+      "description": "Marks messages read or unread, starred or unstarred"
+    },
+    {
+      "name": "move_messages",
+      "description": "Moves messages to Archive, Trash, Inbox, Spam or one of your folders (never deletes permanently)"
+    },
+    {
+      "name": "apply_labels",
+      "description": "Adds existing labels to messages without moving them"
+    },
+    {
+      "name": "remove_labels",
+      "description": "Removes labels from messages; the messages stay where they are"
+    },
+    {
+      "name": "create_label",
+      "description": "Creates a new label"
+    },
+    {
+      "name": "create_folder",
+      "description": "Creates a new folder, optionally inside another of your folders"
+    },
+    {
+      "name": "create_draft",
+      "description": "Saves a draft in Drafts: new mail, reply, reply to all or forward, with correct threading headers. Nothing is sent"
+    },
+    {
+      "name": "send_message",
+      "description": "Sends an email or a saved draft for real. Off unless you turn on Allow Claude to send email; can be limited to an allow list of recipients"
+    },
+    {
+      "name": "search_contacts",
+      "description": "Experimental: finds a person's email address by name, from the people in your recent mail (not Proton Contacts)"
+    },
+    {
+      "name": "list_calendar_events",
+      "description": "Experimental: lists events in a date range from calendar invites in your mail and optional share links (not Proton Calendar)"
     }
   ],
   "compatibility": {
     "platforms": ["darwin", "win32", "linux"],
     "runtimes": {
-      "node": ">=20.0.0"
+      "node": ">=20.19.0"
     }
   },
   "user_config": {
@@ -105,6 +149,32 @@
       "type": "directory",
       "title": "Download folder (optional)",
       "description": "Where attachments are saved when you ask Claude to save one. Leave empty to use the Downloads folder in your home folder.",
+      "required": false
+    },
+    "allow_send": {
+      "type": "boolean",
+      "title": "Allow Claude to send email",
+      "description": "Off by default. When off, Claude can only save drafts, and you send them yourself from Proton Mail. When on, Claude can send mail from your account (your client still asks you to approve each send).",
+      "default": false,
+      "required": false
+    },
+    "send_allowlist": {
+      "type": "string",
+      "title": "Send allow list (optional)",
+      "description": "Only these recipients can be sent to: email addresses and/or domains separated by commas, for example sam@example.com, example.org. Applies to To, Cc and Bcc. Leave empty for no restriction.",
+      "required": false
+    },
+    "attach_dir": {
+      "type": "directory",
+      "title": "Folder Claude may attach files from (optional)",
+      "description": "Claude can only attach files from inside this folder. Leave empty to use the download folder.",
+      "required": false
+    },
+    "calendar_urls": {
+      "type": "string",
+      "title": "Calendar share links (optional, experimental)",
+      "description": "https:// calendar links (for example a Proton Calendar share link), separated by commas. list_calendar_events reads them in addition to invites in your mail. These are the only web addresses the extension connects to. Treat a link like a password.",
+      "sensitive": true,
       "required": false
     }
   }
