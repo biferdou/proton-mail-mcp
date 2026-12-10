@@ -29,6 +29,13 @@ await build({
   outfile: join(stage, "server", "index.js"),
   bundle: true,
   platform: "node",
+  // Node.js floor: 20.19. Claude Desktop runs the extension with its own built-in Node.js and
+  // the MCPB documentation does not say which version that is, so the bundle must not
+  // assume a recent one. 20.19 is the oldest release every dependency accepts (html-to-text
+  // needs >=20.19.0; imapflow, mailparser and nodemailer need >=20). The same floor is in
+  // manifest.json (compatibility.runtimes.node) and package.json (engines.node); a unit test
+  // keeps the three in step, and CI runs `npm run smoke:mcpb` on Node 20.19.0. Development
+  // and the test suite need Node 22+ (vitest), which is why CI tests on 22 and 24.
   target: "node20",
   format: "esm",
   minify: false,

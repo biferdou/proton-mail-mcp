@@ -29,9 +29,52 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run build:mcpb
+      - run: npm run smoke:mcpb
+
+  oldest-node:
+    # The extension bundle must still start on the oldest Node.js we claim to support.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:mcpb
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20.19.0
+      - run: node --version
+      - run: npm run smoke:mcpb
+
+  package:
+    # What npm would publish: the right files, an executable entry point, no extension archives.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run build:mcpb
+      - name: Check the package contents
+        run: |
+          npm pack --dry-run --json > pack.json
+          node -e '
+            const files = JSON.parse(require("fs").readFileSync("pack.json", "utf8"))[0].files.map((f) => f.path);
+            const bad = files.filter((f) => /\.(mcpb|map)$/.test(f) || /^(src|test|docs|build)\//.test(f));
+            if (bad.length) { console.error("Unexpected files in the package:", bad); process.exit(1); }
+            for (const need of ["dist/index.js", "README.md", "LICENSE", "SECURITY.md", "package.json"]) {
+              if (!files.includes(need)) { console.error("Missing from the package:", need); process.exit(1); }
+            }
+          '
+          head -n 1 dist/index.js | grep -qx '#!/usr/bin/env node'
 
   integration:
-    # Runs the read and search tools against a real IMAP server (GreenMail).
+    # Runs the services against a real IMAP and SMTP server (GreenMail).
     runs-on: ubuntu-latest
     services:
       greenmail:
@@ -40,6 +83,7 @@ jobs:
           GREENMAIL_OPTS: -Dgreenmail.setup.test.all -Dgreenmail.hostname=0.0.0.0 -Dgreenmail.users=test:secret@localhost -Dgreenmail.users.login=email
         ports:
           - 3143:3143
+          - 3025:3025
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -50,7 +94,7 @@ jobs:
       - name: Wait for GreenMail
         run: |
           for i in $(seq 1 30); do
-            (echo > /dev/tcp/127.0.0.1/3143) 2>/dev/null && exit 0
+            (echo > /dev/tcp/127.0.0.1/3143) 2>/dev/null && (echo > /dev/tcp/127.0.0.1/3025) 2>/dev/null && exit 0
             sleep 2
           done
           echo "GreenMail did not start" >&2

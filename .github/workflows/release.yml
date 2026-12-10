@@ -1,16 +1,20 @@
 name: Release
 
-# Push a tag like v0.1.0 to publish a GitHub release with the
-# Claude Desktop extension (.mcpb) attached, ready to download and double-click.
+# Push a tag like v1.0.0 (it must match the version in package.json) to:
+#   1. run every check once more,
+#   2. publish a GitHub release with the Claude Desktop extension (.mcpb) attached,
+#   3. publish @biferdou/proton-mail-mcp to npm with provenance.
+# Publishing to npm needs the NPM_TOKEN repository secret, or trusted publishing
+# configured on npmjs.com; see "Releasing" in CONTRIBUTING.md.
 on:
   push:
     tags: ["v*"]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  release:
+  verify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,7 +23,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm test
       - name: Check the tag matches package.json
         run: |
           version="$(node -p 'require("./package.json").version')"
@@ -27,8 +30,58 @@ jobs:
             echo "Tag ${GITHUB_REF_NAME} does not match package.json version ${version}" >&2
             exit 1
           fi
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
       - run: npm run build:mcpb
+      - run: npm run smoke:mcpb
+      - name: Upload the extension
+        uses: actions/upload-artifact@v4
+        with:
+          name: mcpb
+          path: dist/*.mcpb
+          if-no-files-found: error
+
+  github-release:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mcpb
+          path: dist
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/*.mcpb --title "$GITHUB_REF_NAME" --generate-notes
+          GH_REPO: ${{ github.repository }}
+        run: |
+          flags=""
+          case "$GITHUB_REF_NAME" in *-*) flags="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" dist/*.mcpb --title "$GITHUB_REF_NAME" --generate-notes $flags
+
+  npm-publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # lets npm sign the provenance statement
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          registry-url: https://registry.npmjs.org
+      - run: npm ci
+      - name: Publish to npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          # A tag like v1.1.0-rc.1 goes to the "next" dist-tag, so `npx` users keep the stable version.
+          tag="latest"
+          case "$GITHUB_REF_NAME" in *-*) tag="next" ;; esac
+          npm publish --provenance --access public --tag "$tag"
