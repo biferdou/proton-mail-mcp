@@ -1,5 +1,5 @@
 import { mkdir, writeFile } from "node:fs/promises";
-import { basename, extname, join } from "node:path";
+import { extname, join, posix } from "node:path";
 import { simpleParser, type AddressObject, type ParsedMail } from "mailparser";
 import type {
   ImapAdapter,
@@ -579,7 +579,9 @@ function decodeText(content: Buffer, contentType: string): string {
 
 /** Keeps a file name safe to write: no folders, no control characters, sane length. */
 export function safeFilename(name: string): string {
-  const cleaned = basename(name.replace(/\\/g, "/"))
+  // posix.basename on every OS: on Windows, basename("a:b") would treat "a:" as a drive.
+  const cleaned = posix
+    .basename(name.replace(/\\/g, "/"))
     // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u001f\u007f<>:"/\\|?*]/g, "_")
     .replace(/^\.+/, "")
