@@ -18,6 +18,17 @@ describe("explainConnectionError", () => {
       "127.0.0.1",
       1143,
     );
-    expect(e.toText()).toMatch(/PROTON_BRIDGE_CERT_PATH/);
+    expect(e.toText()).toMatch(/Export the certificate/);
+  });
+
+  it("explains a certificate that changed after it was trusted on first use", () => {
+    const e = explainConnectionError(
+      { code: "UNABLE_TO_VERIFY_LEAF_SIGNATURE", message: "unable to verify" },
+      "127.0.0.1",
+      1143,
+      "/home/me/.config/proton-mail-mcp/bridge-cert.pem",
+    );
+    expect(e.toText()).toMatch(/has changed/);
+    expect(e.toText()).toContain("/home/me/.config/proton-mail-mcp/bridge-cert.pem");
   });
 });

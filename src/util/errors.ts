@@ -14,7 +14,13 @@ export class UserFacingError extends Error {
 }
 
 /** Turns low-level connection errors into messages a person can act on. */
-export function explainConnectionError(err: unknown, host: string, port: number): UserFacingError {
+export function explainConnectionError(
+  err: unknown,
+  host: string,
+  port: number,
+  /** Set when Bridge's certificate was trusted on first use and saved here. */
+  pinnedCertPath?: string,
+): UserFacingError {
   const e = err as { code?: string; message?: string; authenticationFailed?: boolean };
   const code = e?.code ?? "";
   const msg = e?.message ?? String(err);
@@ -22,7 +28,7 @@ export function explainConnectionError(err: unknown, host: string, port: number)
   if (code === "ECONNREFUSED") {
     return new UserFacingError(
       `Could not reach Proton Mail Bridge at ${host}:${port}.`,
-      "Make sure Proton Mail Bridge is installed, running and signed in, and that the IMAP port in Bridge settings matches PROTON_BRIDGE_IMAP_PORT.",
+      "Make sure Proton Mail Bridge is installed, running and signed in, and that the IMAP port in Bridge settings matches the one set for this extension.",
     );
   }
   if (e?.authenticationFailed || /auth/i.test(msg)) {
@@ -32,9 +38,15 @@ export function explainConnectionError(err: unknown, host: string, port: number)
     );
   }
   if (/certificate|self[- ]signed|CERT_|UNABLE_TO_VERIFY/i.test(code + " " + msg)) {
+    if (pinnedCertPath) {
+      return new UserFacingError(
+        "Proton Mail Bridge's TLS certificate has changed since this computer first trusted it.",
+        `If you reinstalled or reset Bridge, delete ${pinnedCertPath} and try again. If you did not, something else may be answering on Bridge's port: check Bridge's settings before you continue.`,
+      );
+    }
     return new UserFacingError(
       "Could not verify Proton Mail Bridge's TLS certificate.",
-      "Export the certificate from Bridge (Settings > Advanced settings > Export TLS certificates) and set PROTON_BRIDGE_CERT_PATH to the exported cert.pem file.",
+      "Export the certificate again from Bridge (Settings > Advanced settings > Export TLS certificates) and point the certificate setting at the new cert.pem file.",
     );
   }
   return new UserFacingError(`Connection to Proton Mail Bridge failed: ${msg}`);

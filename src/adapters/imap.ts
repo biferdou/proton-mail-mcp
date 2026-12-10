@@ -1,5 +1,6 @@
 import { ImapFlow } from "imapflow";
 import type { Config } from "../config.js";
+import { filePinStore, resolvePinnedCertificate } from "../tls/bridgeCert.js";
 import { explainConnectionError } from "../util/errors.js";
 import { logger } from "../util/logger.js";
 
@@ -22,7 +23,8 @@ export interface ImapAdapter {
 
 /**
  * Keeps one long-lived connection to Proton Mail Bridge and reconnects on demand.
- * TLS is always verified: against Bridge's exported certificate when configured.
+ * TLS is always verified: against Bridge's exported certificate when configured,
+ * otherwise against the certificate saved the first time we connected.
  */
 export class BridgeImapAdapter implements ImapAdapter {
   private client: ImapFlow | undefined;
@@ -35,7 +37,11 @@ export class BridgeImapAdapter implements ImapAdapter {
     if (this.connecting) return this.connecting;
 
     this.connecting = (async () => {
-      const { host, imapPort, username, password, ca } = this.config;
+      const { host, imapPort, username, password, certPinPath } = this.config;
+      const pinned = !this.config.ca;
+      const ca =
+        this.config.ca ??
+        (await resolvePinnedCertificate(host, imapPort, filePinStore(certPinPath)));
       const client = new ImapFlow({
         host,
         port: imapPort,
@@ -53,7 +59,7 @@ export class BridgeImapAdapter implements ImapAdapter {
       try {
         await client.connect();
       } catch (err) {
-        throw explainConnectionError(err, host, imapPort);
+        throw explainConnectionError(err, host, imapPort, pinned ? certPinPath : undefined);
       }
       logger.info("Connected to Proton Mail Bridge over IMAP");
       this.client = client;

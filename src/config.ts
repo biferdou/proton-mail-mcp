@@ -1,20 +1,40 @@
 import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { z } from "zod";
 import { UserFacingError } from "./util/errors.js";
 
-const port = z.coerce.number().int().min(1).max(65535);
-const optionalString = z
-  .string()
-  .optional()
-  .transform((v) => (v && v.trim() !== "" ? v.trim() : undefined));
+/**
+ * Claude Desktop extensions fill env values from the install form. An optional
+ * field left blank can arrive empty or as the raw "${user_config.x}" template,
+ * so both count as unset.
+ */
+const isUnset = (v: unknown) =>
+  v === undefined || (typeof v === "string" && (v.trim() === "" || /^\$\{[^}]+\}$/.test(v.trim())));
+const unsetToUndefined = (v: unknown) => (isUnset(v) ? undefined : v);
+
+const port = z.preprocess(unsetToUndefined, z.coerce.number().int().min(1).max(65535).optional());
+const optionalString = z.preprocess(
+  unsetToUndefined,
+  z
+    .string()
+    .optional()
+    .transform((v) => v?.trim()),
+);
+
+const required = z.preprocess(
+  unsetToUndefined,
+  z.string({ error: "is required" }).min(1, "is required"),
+);
 
 const EnvSchema = z.object({
-  PROTON_BRIDGE_HOST: z.string().default("127.0.0.1"),
-  PROTON_BRIDGE_IMAP_PORT: port.default(1143),
-  PROTON_BRIDGE_SMTP_PORT: port.default(1025),
-  PROTON_BRIDGE_USERNAME: z.string({ error: "is required" }).min(1, "is required"),
-  PROTON_BRIDGE_PASSWORD: z.string({ error: "is required" }).min(1, "is required"),
+  PROTON_BRIDGE_HOST: optionalString,
+  PROTON_BRIDGE_IMAP_PORT: port,
+  PROTON_BRIDGE_SMTP_PORT: port,
+  PROTON_BRIDGE_USERNAME: required,
+  PROTON_BRIDGE_PASSWORD: required,
   PROTON_BRIDGE_CERT_PATH: optionalString,
+  PROTON_MCP_DATA_DIR: optionalString,
 });
 
 export interface Config {
@@ -26,7 +46,21 @@ export interface Config {
     password: string;
     /** PEM contents of Bridge's exported certificate, if configured. */
     ca?: string;
+    /** Where Bridge's certificate is saved when trusted on first use (no ca configured). */
+    certPinPath: string;
   };
+}
+
+/** Per-user folder for small state files, following each OS's convention. */
+export function defaultDataDir(
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+  home: string = homedir(),
+): string {
+  if (platform === "win32")
+    return join(env.APPDATA ?? join(home, "AppData", "Roaming"), "proton-mail-mcp");
+  if (platform === "darwin") return join(home, "Library", "Application Support", "proton-mail-mcp");
+  return join(env.XDG_CONFIG_HOME ?? join(home, ".config"), "proton-mail-mcp");
 }
 
 /** Reads and validates configuration from environment variables. */
@@ -41,7 +75,7 @@ export function loadConfig(
       .join("\n");
     throw new UserFacingError(
       `Proton Mail MCP is not configured correctly:\n${problems}`,
-      "Set these in the server's env settings in Claude Desktop. See .env.example in the repository for every option.",
+      "In Claude Desktop, open Settings > Extensions > Proton Mail and fill in the missing fields. If you set the server up by hand, see .env.example in the repository.",
     );
   }
   const v = parsed.data;
@@ -58,7 +92,7 @@ export function loadConfig(
     }
   }
 
-  const host = v.PROTON_BRIDGE_HOST;
+  const host = v.PROTON_BRIDGE_HOST ?? "127.0.0.1";
   if (!isLoopback(host)) {
     throw new UserFacingError(
       `PROTON_BRIDGE_HOST is "${host}", but this server only connects to Bridge on this computer.`,
@@ -69,11 +103,12 @@ export function loadConfig(
   return {
     bridge: {
       host,
-      imapPort: v.PROTON_BRIDGE_IMAP_PORT,
-      smtpPort: v.PROTON_BRIDGE_SMTP_PORT,
+      imapPort: v.PROTON_BRIDGE_IMAP_PORT ?? 1143,
+      smtpPort: v.PROTON_BRIDGE_SMTP_PORT ?? 1025,
       username: v.PROTON_BRIDGE_USERNAME,
       password: v.PROTON_BRIDGE_PASSWORD,
       ca,
+      certPinPath: join(v.PROTON_MCP_DATA_DIR ?? defaultDataDir(env), "bridge-cert.pem"),
     },
   };
 }

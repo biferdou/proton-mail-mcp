@@ -15,44 +15,64 @@ More tools are on the way: search, read, threads, labels, drafts and sending. Th
 ## Requirements
 
 - A paid Proton plan (Bridge isn't available on the free plan)
-- [Proton Mail Bridge](https://proton.me/mail/bridge), installed and signed in
-- Node.js 22 or newer
-- Claude Desktop (or any other MCP client)
+- [Proton Mail Bridge](https://proton.me/mail/bridge), installed, running and signed in
+- [Claude Desktop](https://claude.com/download) on macOS, Windows or Linux (the Linux app is in beta and runs on Ubuntu 22.04+ and Debian 12+)
 
-## Setup
+You don't need to install Node.js: Claude Desktop runs the extension with its own.
 
-1. **Get your Bridge credentials.** In Proton Mail Bridge, open your account and note the IMAP username and the password Bridge shows. This is not your Proton account password.
-2. **Export Bridge's certificate.** In Bridge, go to Settings > Advanced settings > Export TLS certificates, and save `cert.pem` somewhere safe.
-3. **Build the server** (until it is published to npm):
+## Install in Claude Desktop
 
-   ```bash
-   git clone https://github.com/biferdou/proton-mail-mcp.git
-   cd proton-mail-mcp
-   npm install
-   npm run build
-   ```
+1. **Download** `proton-mail-mcp-<version>.mcpb` from the [latest release](https://github.com/biferdou/proton-mail-mcp/releases/latest).
+2. **Open it with Claude Desktop.** Double-click the file, or drag it into the Claude Desktop window. You can also go to **Settings > Extensions > Advanced settings > Install Extension…** and pick the file.
+3. **Fill in the form.** Claude Desktop asks for two things, both shown in Proton Mail Bridge when you click your account:
+   - **Bridge username**: usually your email address.
+   - **Bridge password**: the password Bridge shows. It is _not_ your Proton account password. Claude Desktop keeps it in your system keychain.
 
-4. **Add it to Claude Desktop.** Open Settings > Developer > Edit Config and add:
+   Leave the ports and the certificate empty unless you changed them in Bridge.
 
-   ```json
-   {
-     "mcpServers": {
-       "proton-mail": {
-         "command": "node",
-         "args": ["/absolute/path/to/proton-mail-mcp/dist/index.js"],
-         "env": {
-           "PROTON_BRIDGE_USERNAME": "you@proton.me",
-           "PROTON_BRIDGE_PASSWORD": "the-password-bridge-shows",
-           "PROTON_BRIDGE_CERT_PATH": "/absolute/path/to/cert.pem"
-         }
-       }
-     }
-   }
-   ```
+4. Click **Install**, then ask Claude: _"List my Proton Mail folders."_
 
-5. Restart Claude Desktop and ask: _"List my Proton Mail folders."_
+To change the settings later, open **Settings > Extensions > Proton Mail (via Bridge)**.
 
-All settings are listed in [.env.example](.env.example).
+### How the Bridge certificate is handled
+
+Bridge protects its connection with a certificate it made for itself. You don't need to export it. The first time the extension connects, it reads that certificate from Bridge on `127.0.0.1`, checks that it is self-signed, and saves it in a private file:
+
+| OS      | Saved at                                                        |
+| ------- | --------------------------------------------------------------- |
+| Linux   | `~/.config/proton-mail-mcp/bridge-cert.pem`                     |
+| macOS   | `~/Library/Application Support/proton-mail-mcp/bridge-cert.pem` |
+| Windows | `%APPDATA%\proton-mail-mcp\bridge-cert.pem`                     |
+
+Every connection after that, including the first login, verifies TLS against the saved copy. If Bridge's certificate ever changes, for example after you reinstall Bridge, the extension stops and tells you which file to delete. If you prefer, export the certificate from Bridge (**Settings > Advanced settings > Export TLS certificates**) and pick that `cert.pem` in the extension's settings instead.
+
+### Manual setup (other MCP clients)
+
+If your client doesn't support `.mcpb` extensions, build the server and point the client at it:
+
+```bash
+git clone https://github.com/biferdou/proton-mail-mcp.git
+cd proton-mail-mcp
+npm install
+npm run build
+```
+
+```json
+{
+  "mcpServers": {
+    "proton-mail": {
+      "command": "node",
+      "args": ["/absolute/path/to/proton-mail-mcp/dist/index.js"],
+      "env": {
+        "PROTON_BRIDGE_USERNAME": "you@proton.me",
+        "PROTON_BRIDGE_PASSWORD": "the-password-bridge-shows"
+      }
+    }
+  }
+}
+```
+
+This needs Node.js 22 or newer. All settings are listed in [.env.example](.env.example).
 
 ## Security
 
@@ -68,7 +88,10 @@ npm test          # unit tests
 npm run lint
 npm run typecheck
 npm run build
+npm run build:mcpb  # builds dist/proton-mail-mcp-<version>.mcpb
 ```
+
+To publish a release, bump the version in `package.json`, `manifest.json` and `src/version.ts`, then push a tag such as `v0.1.0`. The release workflow builds the `.mcpb` and attaches it to a GitHub release.
 
 Logs go to stderr, because stdout carries the MCP protocol.
 

@@ -7,4 +7,11 @@ describe("VERSION", () => {
     const pkg = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"));
     expect(VERSION).toBe(pkg.version);
   });
+
+  it("matches manifest.json, the Claude Desktop extension manifest", () => {
+    const manifest = JSON.parse(
+      readFileSync(new URL("../../manifest.json", import.meta.url), "utf8"),
+    );
+    expect(manifest.version).toBe(VERSION);
+  });
 });

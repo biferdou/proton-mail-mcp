@@ -1,0 +1,88 @@
+{
+  "manifest_version": "0.3",
+  "name": "proton-mail-mcp",
+  "display_name": "Proton Mail (via Bridge)",
+  "version": "0.0.1",
+  "description": "Read, search and organize your Proton Mail through Proton Mail Bridge on this computer.",
+  "long_description": "Connects Claude to Proton Mail Bridge running on your own computer, so your mail never passes through a third-party server. Unofficial project, not affiliated with Proton AG.\n\nYou need a paid Proton plan and Proton Mail Bridge installed and signed in. In the setup form, enter the username and password that Bridge shows for your account (not your Proton account password).",
+  "author": {
+    "name": "Ayoub",
+    "url": "https://github.com/biferdou"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/biferdou/proton-mail-mcp"
+  },
+  "homepage": "https://github.com/biferdou/proton-mail-mcp",
+  "documentation": "https://github.com/biferdou/proton-mail-mcp#readme",
+  "support": "https://github.com/biferdou/proton-mail-mcp/issues",
+  "license": "MIT",
+  "icon": "icon.png",
+  "keywords": ["proton", "protonmail", "email", "imap", "bridge"],
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server/index.js"],
+      "env": {
+        "PROTON_BRIDGE_USERNAME": "${user_config.bridge_username}",
+        "PROTON_BRIDGE_PASSWORD": "${user_config.bridge_password}",
+        "PROTON_BRIDGE_IMAP_PORT": "${user_config.imap_port}",
+        "PROTON_BRIDGE_SMTP_PORT": "${user_config.smtp_port}",
+        "PROTON_BRIDGE_CERT_PATH": "${user_config.cert_path}"
+      }
+    }
+  },
+  "tools": [
+    {
+      "name": "list_folders",
+      "description": "Lists system folders, your folders and your labels, with unread and total counts"
+    }
+  ],
+  "compatibility": {
+    "platforms": ["darwin", "win32", "linux"],
+    "runtimes": {
+      "node": ">=20.0.0"
+    }
+  },
+  "user_config": {
+    "bridge_username": {
+      "type": "string",
+      "title": "Bridge username",
+      "description": "The username Proton Mail Bridge shows for your account, usually your email address.",
+      "required": true
+    },
+    "bridge_password": {
+      "type": "string",
+      "title": "Bridge password",
+      "description": "The password Proton Mail Bridge shows for your account. This is not your Proton account password. It is stored in your system's keychain.",
+      "sensitive": true,
+      "required": true
+    },
+    "imap_port": {
+      "type": "number",
+      "title": "IMAP port",
+      "description": "Only change this if you changed it in Bridge's settings.",
+      "default": 1143,
+      "min": 1,
+      "max": 65535,
+      "required": false
+    },
+    "smtp_port": {
+      "type": "number",
+      "title": "SMTP port",
+      "description": "Only change this if you changed it in Bridge's settings.",
+      "default": 1025,
+      "min": 1,
+      "max": 65535,
+      "required": false
+    },
+    "cert_path": {
+      "type": "file",
+      "title": "Bridge certificate (optional)",
+      "description": "Leave empty: the extension trusts Bridge's certificate the first time it connects and saves it. Pick the cert.pem exported from Bridge only if you prefer to verify against that file.",
+      "required": false
+    }
+  }
+}
