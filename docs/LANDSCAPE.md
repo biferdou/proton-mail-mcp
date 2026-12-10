@@ -23,7 +23,7 @@ Snapshot from a GitHub search on 2026-12-09. Stars and dates change quickly, so 
 
 ## Proposed differentiators
 
-1. **Small, sharp tool set** (about 13 tools, see ARCHITECTURE.md) with output tuned for Claude: clean text bodies, real threads, compact search results.
+1. **Small, sharp tool set** (about 15 tools, see ARCHITECTURE.md) with output tuned for Claude: clean text bodies, real threads, compact search results.
 2. **One-click install** as a Claude Desktop extension (`.mcpb`), with Bridge setup checks and plain-language error messages. Most others need manual JSON config.
 3. **Safe by default:** drafts-only until sending is turned on, recipient allow list, local send log, and email content marked as untrusted.
 4. **Quality for a first open source project:** tests against a real IMAP server in CI, on macOS, Windows and Linux.
