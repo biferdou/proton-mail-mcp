@@ -15,13 +15,13 @@ Release plan for the Proton Mail MCP server (working name: `proton-mail-mcp`). E
 
 ## Milestone 1: Read and search (v0.1.0)
 
-- [ ] `search_messages` with filters and paging
-- [ ] `get_message` with HTML-to-text cleanup and trimming
-- [ ] `get_thread` built from References headers
-- [ ] `get_attachment` (text extract or save to a folder)
-- [ ] Stable message IDs that survive moves
-- [ ] Mark untrusted email content in tool output
-- [ ] Integration tests against GreenMail in Docker
+- [x] `search_messages` with filters and paging
+- [x] `get_message` with HTML-to-text cleanup and trimming
+- [x] `get_thread` built from References headers
+- [x] `get_attachment` (text extract or save to a folder)
+- [x] Stable message IDs that survive moves
+- [x] Mark untrusted email content in tool output
+- [x] Integration tests against GreenMail in Docker
 
 **Done when:** "Summarize my unread mail from this week" works well.
 

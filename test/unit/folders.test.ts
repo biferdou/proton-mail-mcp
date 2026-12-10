@@ -26,6 +26,9 @@ class FakeImap implements ImapAdapter {
   async listMailboxes() {
     return bridgeMailboxes;
   }
+  async withMailbox<T>(): Promise<T> {
+    throw new Error("not used");
+  }
   async close() {}
 }
 

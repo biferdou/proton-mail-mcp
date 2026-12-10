@@ -1,6 +1,6 @@
 {
   "name": "@biferdou/proton-mail-mcp",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "MCP server that lets Claude read, search, organize and send Proton Mail through Proton Mail Bridge",
   "license": "MIT",
   "author": "Ayoub (https://github.com/biferdou)",
@@ -43,17 +43,22 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "prepublishOnly": "npm run build"
+    "prepublishOnly": "npm run build",
+    "test:integration": "GREENMAIL=1 vitest run -c vitest.integration.config.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "html-to-text": "^10.0.1",
     "imapflow": "^2.12.2",
+    "mailparser": "^3.15.4",
     "pino": "^10.4.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@anthropic-ai/mcpb": "^2.1.2",
     "@eslint/js": "^10.0.1",
+    "@types/html-to-text": "^9.0.4",
+    "@types/mailparser": "^3.9.0",
     "@types/node": "^22.0.0",
     "esbuild": "^0.28.2",
     "eslint": "^10.16.0",

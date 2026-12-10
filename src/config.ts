@@ -35,6 +35,7 @@ const EnvSchema = z.object({
   PROTON_BRIDGE_PASSWORD: required,
   PROTON_BRIDGE_CERT_PATH: optionalString,
   PROTON_MCP_DATA_DIR: optionalString,
+  PROTON_MCP_DOWNLOAD_DIR: optionalString,
 });
 
 export interface Config {
@@ -49,6 +50,8 @@ export interface Config {
     /** Where Bridge's certificate is saved when trusted on first use (no ca configured). */
     certPinPath: string;
   };
+  /** Folder where get_attachment saves files. Nothing is written anywhere else. */
+  downloadDir: string;
 }
 
 /** Per-user folder for small state files, following each OS's convention. */
@@ -110,6 +113,7 @@ export function loadConfig(
       ca,
       certPinPath: join(v.PROTON_MCP_DATA_DIR ?? defaultDataDir(env), "bridge-cert.pem"),
     },
+    downloadDir: v.PROTON_MCP_DOWNLOAD_DIR ?? join(homedir(), "Downloads"),
   };
 }
 

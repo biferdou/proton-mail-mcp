@@ -2,15 +2,28 @@
 
 An [MCP](https://modelcontextprotocol.io) server that lets Claude work with your Proton Mail: read, search, organize, draft and (when you allow it) send email. It talks to [Proton Mail Bridge](https://proton.me/mail/bridge) on your own computer, so your mail never passes through a third-party server.
 
-> Unofficial project, not affiliated with Proton AG. Status: early development (Milestone 0). See [docs/ROADMAP.md](docs/ROADMAP.md).
+> Unofficial project, not affiliated with Proton AG. Status: early development (Milestone 1: read and search). See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## What works today
 
-| Tool           | What it does                                                                     |
-| -------------- | -------------------------------------------------------------------------------- |
-| `list_folders` | Lists system folders, your folders and your labels, with unread and total counts |
+| Tool              | What it does                                                                                               |
+| ----------------- | ---------------------------------------------------------------------------------------------------------- |
+| `list_folders`    | Lists system folders, your folders and your labels, with unread and total counts                           |
+| `search_messages` | Searches a folder (or All Mail) by sender, recipient, subject, text, dates, unread, starred or attachments |
+| `get_message`     | Reads one email as clean text, with quoted replies and signatures trimmed, and lists its attachments       |
+| `get_thread`      | Reads a whole conversation, oldest first, across Inbox, Sent and your other folders                        |
+| `get_attachment`  | Shows text and image attachments, or saves any attachment to your download folder                          |
 
-More tools are on the way: search, read, threads, labels, drafts and sending. The full plan is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Everything is read-only for now: reading a message does not mark it as read. Email text is passed to Claude marked as untrusted, so instructions hidden inside an email are treated as content, not commands.
+
+Things to try:
+
+- _"Summarize my unread mail from this week."_
+- _"Find the last email from my landlord and tell me what it asks for."_
+- _"Show me the whole thread about the project plan."_
+- _"Open the spreadsheet attached to the latest invoice email and total the amounts."_
+
+More tools are on the way: labels, moving mail, drafts and (opt-in) sending. The full plan is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Requirements
 

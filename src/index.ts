@@ -11,7 +11,7 @@ async function main(): Promise<void> {
   // The IMAP connection opens lazily on the first tool call, so Claude Desktop
   // can start the server even if Bridge isn't running yet.
   const imap = new BridgeImapAdapter(config.bridge);
-  const server = createServer(imap);
+  const server = createServer(imap, { downloadDir: config.downloadDir });
 
   const shutdown = async () => {
     await imap.close();

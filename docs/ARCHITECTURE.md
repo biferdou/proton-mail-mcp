@@ -107,6 +107,7 @@ Each tool sets the MCP annotations (`readOnlyHint`, `destructiveHint`) so Claude
 | `PROTON_BRIDGE_USERNAME`    | (required)              | Bridge username, usually your address          |
 | `PROTON_BRIDGE_PASSWORD`    | (required, or keychain) | The password Bridge generates                  |
 | `PROTON_BRIDGE_CERT_PATH`   | (optional)              | Bridge's exported TLS certificate              |
+| `PROTON_MCP_DOWNLOAD_DIR`   | `~/Downloads`           | Where `get_attachment` saves files             |
 | `PROTON_MCP_ALLOW_SEND`     | `false`                 | Turn on real sending                           |
 | `PROTON_MCP_SEND_ALLOWLIST` | (empty)                 | Optional list of allowed recipients or domains |
 | `PROTON_MCP_CALENDAR_URLS`  | (empty)                 | Calendar share links to read                   |
