@@ -61,32 +61,51 @@ export function fingerprint(pem: string): string {
 export type CertFetcher = (host: string, port: number) => Promise<string>;
 
 /**
- * Opens a plain IMAP connection, upgrades it with STARTTLS and returns the
- * certificate the server presents, as PEM. No credentials are sent.
+ * Handles one chunk of the plain-text conversation before STARTTLS. Returns "wait" for
+ * more data, a string to send, or "upgrade" once the server has agreed to STARTTLS.
+ * Throws if the server says something unexpected.
  */
-export const fetchImapCertificate: CertFetcher = (host, port) =>
-  new Promise((resolve, reject) => {
+type Negotiate = (received: string) => "wait" | "upgrade" | { send: string };
+
+/**
+ * Connects in plain text, lets negotiate() ask for STARTTLS, then returns the certificate
+ * the server presents, as PEM. No credentials are sent. The promise always settles: on
+ * success, on any error, when the server hangs up, or after 10 seconds overall.
+ */
+function probeCertificate(host: string, port: number, negotiate: Negotiate): Promise<string> {
+  return new Promise((resolve, reject) => {
     const socket: Socket = netConnect({ host, port });
-    let buffer = "";
-    let stage: "greeting" | "starttls" = "greeting";
-    const fail = (err: Error) => {
+    let settled = false;
+    const finish = (err: Error | undefined, pem?: string) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
       socket.destroy();
-      reject(err);
+      if (err) reject(err);
+      else resolve(pem as string);
     };
-    socket.setTimeout(10_000, () => fail(new Error("Timed out talking to Proton Mail Bridge")));
+    const fail = (err: Error) => finish(err);
+    // A wall-clock limit: the socket's own idle timeout is cancelled when the peer hangs up.
+    const timer = setTimeout(
+      () => fail(new Error("Timed out talking to Proton Mail Bridge")),
+      10_000,
+    );
     socket.on("error", fail);
+    socket.on("close", () =>
+      fail(new Error("Proton Mail Bridge closed the connection before sending its certificate")),
+    );
     const onData = (chunk: Buffer) => {
-      buffer += chunk.toString("latin1");
-      if (!buffer.includes("\r\n")) return;
-      const line = buffer.split("\r\n")[0] ?? "";
-      buffer = "";
-      if (stage === "greeting") {
-        if (!line.startsWith("* OK")) return fail(new Error(`Unexpected IMAP greeting: ${line}`));
-        stage = "starttls";
-        socket.write("A1 STARTTLS\r\n");
+      let step: ReturnType<Negotiate>;
+      try {
+        step = negotiate(chunk.toString("latin1"));
+      } catch (err) {
+        return fail(err as Error);
+      }
+      if (step === "wait") return;
+      if (step !== "upgrade") {
+        socket.write(step.send);
         return;
       }
-      if (!line.startsWith("A1 OK")) return fail(new Error(`STARTTLS refused: ${line}`));
       socket.off("data", onData);
       // Verification is off for this probe only: we read the certificate and
       // disconnect without sending anything. The caller decides whether to trust it.
@@ -94,13 +113,65 @@ export const fetchImapCertificate: CertFetcher = (host, port) =>
       tls.once("secureConnect", () => {
         const raw = tls.getPeerCertificate().raw;
         tls.destroy();
-        if (!raw) return reject(new Error("Bridge presented no certificate"));
-        resolve(derToPem(raw));
+        if (!raw) return fail(new Error("Bridge presented no certificate"));
+        finish(undefined, derToPem(raw));
       });
       tls.once("error", fail);
     };
     socket.on("data", onData);
   });
+}
+
+/**
+ * Opens a plain IMAP connection, upgrades it with STARTTLS and returns the
+ * certificate the server presents, as PEM. No credentials are sent.
+ */
+export const fetchImapCertificate: CertFetcher = (host, port) => {
+  let buffer = "";
+  let stage: "greeting" | "starttls" = "greeting";
+  return probeCertificate(host, port, (received) => {
+    buffer += received;
+    if (!buffer.includes("\r\n")) return "wait";
+    const line = buffer.split("\r\n")[0] ?? "";
+    buffer = "";
+    if (stage === "greeting") {
+      if (!line.startsWith("* OK")) throw new Error(`Unexpected IMAP greeting: ${line}`);
+      stage = "starttls";
+      return { send: "A1 STARTTLS\r\n" };
+    }
+    if (!line.startsWith("A1 OK")) throw new Error(`STARTTLS refused: ${line}`);
+    return "upgrade";
+  });
+};
+
+/**
+ * The same probe over SMTP: read the greeting, EHLO, STARTTLS, then take the certificate.
+ * Only used when no certificate has been saved yet (normally IMAP saves it first).
+ */
+export const fetchSmtpCertificate: CertFetcher = (host, port) => {
+  let buffer = "";
+  let stage: "greeting" | "ehlo" | "starttls" = "greeting";
+  return probeCertificate(host, port, (received) => {
+    buffer += received;
+    const lines = buffer.split("\r\n");
+    // A reply is complete when its last line has a space after the code ("250 ...").
+    const last = lines.length > 1 ? lines[lines.length - 2] : undefined;
+    if (last === undefined || !/^\d{3} /.test(last)) return "wait";
+    buffer = "";
+    if (stage === "greeting") {
+      if (!last.startsWith("220")) throw new Error(`Unexpected SMTP greeting: ${last}`);
+      stage = "ehlo";
+      return { send: "EHLO localhost\r\n" };
+    }
+    if (stage === "ehlo") {
+      if (!last.startsWith("250")) throw new Error(`EHLO refused: ${last}`);
+      stage = "starttls";
+      return { send: "STARTTLS\r\n" };
+    }
+    if (!last.startsWith("220")) throw new Error(`STARTTLS refused: ${last}`);
+    return "upgrade";
+  });
+};
 
 /**
  * Returns the certificate to verify Bridge against: the saved one if there is
@@ -111,6 +182,7 @@ export async function resolvePinnedCertificate(
   port: number,
   store: PinStore,
   fetchCert: CertFetcher = fetchImapCertificate,
+  protocol: "IMAP" | "SMTP" = "IMAP",
 ): Promise<string> {
   const saved = store.read();
   if (saved) return saved;
@@ -123,7 +195,7 @@ export async function resolvePinnedCertificate(
     if (e?.code === "ECONNREFUSED") {
       throw new UserFacingError(
         `Could not reach Proton Mail Bridge at ${host}:${port}.`,
-        "Make sure Proton Mail Bridge is installed, running and signed in, and that the IMAP port in Bridge settings matches the one set for this extension.",
+        `Make sure Proton Mail Bridge is installed, running and signed in, and that the ${protocol} port in Bridge settings matches the one set for this extension.`,
       );
     }
     throw new UserFacingError(
@@ -134,7 +206,7 @@ export async function resolvePinnedCertificate(
   if (!isSelfSigned(pem)) {
     throw new UserFacingError(
       `The server on ${host}:${port} does not look like Proton Mail Bridge (its certificate is not self-signed).`,
-      "Check the IMAP port in Bridge settings. If it is right, export Bridge's certificate and set its path in the settings.",
+      `Check the ${protocol} port in Bridge settings. If it is right, export Bridge's certificate and set its path in the settings.`,
     );
   }
 

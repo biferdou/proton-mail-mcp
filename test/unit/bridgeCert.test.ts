@@ -6,6 +6,7 @@ import { TLSSocket } from "node:tls";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   fetchImapCertificate,
+  fetchSmtpCertificate,
   filePinStore,
   isSelfSigned,
   resolvePinnedCertificate,
@@ -43,6 +44,33 @@ function fakeBridge(): Promise<Server> {
   return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)));
 }
 
+/** A tiny SMTP server: greeting, multi-line EHLO reply, STARTTLS. */
+function fakeSmtpBridge(): Promise<Server> {
+  const server = createServer((socket) => {
+    socket.write("220 127.0.0.1 ESMTP Proton Mail Bridge\r\n");
+    let stage = 0;
+    socket.on("data", (d) => {
+      if (stage === 0) {
+        expect(d.toString()).toBe("EHLO localhost\r\n");
+        stage = 1;
+        socket.write("250-127.0.0.1\r\n250-SIZE 100\r\n250 STARTTLS\r\n");
+      } else if (stage === 1) {
+        expect(d.toString()).toBe("STARTTLS\r\n");
+        stage = 2;
+        socket.removeAllListeners("data");
+        socket.write("220 Ready to start TLS\r\n");
+        const tls = new TLSSocket(socket, {
+          isServer: true,
+          cert: SELF_SIGNED_CERT,
+          key: SELF_SIGNED_KEY,
+        });
+        tls.on("error", () => undefined);
+      }
+    });
+  });
+  return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)));
+}
+
 let server: Server | undefined;
 afterEach(() => {
   server?.close();
@@ -62,6 +90,15 @@ describe("fetchImapCertificate", () => {
     server = await fakeBridge();
     const { port } = server.address() as AddressInfo;
     const pem = await fetchImapCertificate("127.0.0.1", port);
+    expect(pem.replace(/\s/g, "")).toBe(SELF_SIGNED_CERT.replace(/\s/g, ""));
+  });
+});
+
+describe("fetchSmtpCertificate", () => {
+  it("reads the certificate after EHLO and STARTTLS without logging in", async () => {
+    server = await fakeSmtpBridge();
+    const { port } = server.address() as AddressInfo;
+    const pem = await fetchSmtpCertificate("127.0.0.1", port);
     expect(pem.replace(/\s/g, "")).toBe(SELF_SIGNED_CERT.replace(/\s/g, ""));
   });
 });
@@ -114,5 +151,15 @@ describe("filePinStore", () => {
     expect(readFileSync(path, "utf8")).toBe(SELF_SIGNED_CERT);
     expect(store.read()).toBe(SELF_SIGNED_CERT);
     if (process.platform !== "win32") expect(statSync(path).mode & 0o777).toBe(0o600);
+  });
+});
+
+describe("certificate probes when the server hangs up", () => {
+  it("fail instead of waiting forever", async () => {
+    server = createServer((socket) => socket.end());
+    await new Promise<void>((done) => server!.listen(0, "127.0.0.1", done));
+    const { port } = server.address() as AddressInfo;
+    await expect(fetchImapCertificate("127.0.0.1", port)).rejects.toThrow(/closed the connection/);
+    await expect(fetchSmtpCertificate("127.0.0.1", port)).rejects.toThrow(/closed the connection/);
   });
 });

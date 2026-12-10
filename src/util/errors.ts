@@ -20,6 +20,7 @@ export function explainConnectionError(
   port: number,
   /** Set when Bridge's certificate was trusted on first use and saved here. */
   pinnedCertPath?: string,
+  protocol: "IMAP" | "SMTP" = "IMAP",
 ): UserFacingError {
   const e = err as { code?: string; message?: string; authenticationFailed?: boolean };
   const code = e?.code ?? "";
@@ -28,7 +29,7 @@ export function explainConnectionError(
   if (code === "ECONNREFUSED") {
     return new UserFacingError(
       `Could not reach Proton Mail Bridge at ${host}:${port}.`,
-      "Make sure Proton Mail Bridge is installed, running and signed in, and that the IMAP port in Bridge settings matches the one set for this extension.",
+      `Make sure Proton Mail Bridge is installed, running and signed in, and that the ${protocol} port in Bridge settings matches the one set for this extension.`,
     );
   }
   if (e?.authenticationFailed || /auth/i.test(msg)) {
