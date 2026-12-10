@@ -1,9 +1,10 @@
 import { mkdir, writeFile } from "node:fs/promises";
-import { extname, join, posix } from "node:path";
+import { extname, join } from "node:path";
 import { simpleParser, type AddressObject, type ParsedMail } from "mailparser";
 import type {
   ImapAdapter,
   MailboxSession,
+  OpenOptions,
   RawEnvelope,
   RawStructure,
   RawSummary,
@@ -11,6 +12,7 @@ import type {
 } from "../adapters/imap.js";
 import { cleanBody, htmlToText, sliceText, snippet, tidy, type Slice } from "../format/body.js";
 import { UserFacingError } from "../util/errors.js";
+import { safeFilename } from "../util/filenames.js";
 import {
   bareMessageId,
   decodeMessageId,
@@ -85,6 +87,16 @@ export interface FullMessage {
   replyTo: Address[];
   body: Slice;
   attachments: AttachmentInfo[];
+}
+
+/** What replying to or forwarding a message needs from the original. */
+export interface OriginalMessage {
+  summary: MessageSummary;
+  replyTo: Address[];
+  /** Plain text of the body. Earlier quoted replies are trimmed unless keepQuoted was set. */
+  text: string;
+  /** Real (non-inline) attachments with their content, only when asked for. */
+  attachments: { filename: string; contentType: string; content: Buffer }[];
 }
 
 export interface ThreadMessage {
@@ -183,6 +195,30 @@ export class MailService {
         replyTo: addresses(parsed.replyTo),
         body: sliceText(text, options.offset, options.maxChars),
         attachments: attachmentList(parsed),
+      };
+    });
+  }
+
+  /** Reads a message in full for replying or forwarding. */
+  async getOriginal(
+    id: string,
+    options: { keepQuoted: boolean; withAttachments: boolean },
+  ): Promise<OriginalMessage> {
+    return this.withMessage(id, async (box, summary) => {
+      const parsed = await parseSource(box, summary.uid);
+      const info = attachmentList(parsed);
+      return {
+        summary: toSummary(box, summary, parsed),
+        replyTo: addresses(parsed.replyTo),
+        text: cleanBody(parsed, { keepQuoted: options.keepQuoted }),
+        attachments: options.withAttachments
+          ? parsed.attachments.flatMap((a, i) => {
+              const meta = info[i];
+              return meta && !meta.inline
+                ? [{ filename: meta.filename, contentType: a.contentType, content: a.content }]
+                : [];
+            })
+          : [],
       };
     });
   }
@@ -357,33 +393,37 @@ export class MailService {
    * Opens the folder a message id points to and runs fn with its summary. If the
    * message moved (UID gone or folder rebuilt), finds it again by Message-ID.
    */
-  private async withMessage<T>(
+  async withMessage<T>(
     id: string,
     fn: (box: MailboxSession, summary: RawSummary) => Promise<T>,
+    options: OpenOptions = {},
   ): Promise<T> {
     const ref = decodeMessageId(id);
     const tryFolder = (path: string, uidFromRef: boolean) =>
       this.imap
-        .withMailbox(path, async (box) => {
-          let uid: number | undefined;
-          if (uidFromRef) {
-            if (box.uidValidity === ref.uidValidity) uid = ref.uid;
-          } else if (ref.messageId) {
-            const uids = await box.search({ header: { "message-id": ref.messageId } });
-            uid = uids.at(-1);
-          }
-          if (uid === undefined) return { found: false as const };
-          const [summary] = await box.fetchSummaries([uid]);
-          if (!summary) return { found: false as const };
-          if (
-            uidFromRef &&
-            ref.messageId &&
-            bareMessageId(summary.envelope?.messageId) !== ref.messageId
-          ) {
-            return { found: false as const };
-          }
-          return { found: true as const, value: await fn(box, summary) };
-        })
+        .withMailbox(
+          path,
+          async (box) => {
+            let summary: RawSummary | undefined;
+            if (uidFromRef) {
+              if (box.uidValidity === ref.uidValidity) {
+                [summary] = await box.fetchSummaries([ref.uid]);
+              }
+            } else if (ref.messageId) {
+              summary = (await exactMessageIdSummaries(box, ref.messageId)).at(-1);
+            }
+            if (!summary) return { found: false as const };
+            if (
+              uidFromRef &&
+              ref.messageId &&
+              bareMessageId(summary.envelope?.messageId) !== ref.messageId
+            ) {
+              return { found: false as const };
+            }
+            return { found: true as const, value: await fn(box, summary) };
+          },
+          options,
+        )
         .catch((err) => {
           // A folder that was deleted or renamed just means "look elsewhere".
           if (err instanceof UserFacingError && err.message.startsWith("Could not open the folder"))
@@ -413,6 +453,32 @@ export class MailService {
 }
 
 // ---------------------------------------------------------------- helpers (exported for tests)
+
+/**
+ * Messages whose Message-ID is exactly messageId, lowest UID first. IMAP header search is
+ * a substring match, so the hits are fetched and compared; otherwise "1@a.com" would also
+ * match "11@a.com".
+ */
+export async function exactMessageIdSummaries(
+  box: MailboxSession,
+  messageId: string,
+): Promise<RawSummary[]> {
+  const hits = await box.search({ header: { "message-id": messageId } });
+  if (hits.length === 0) return [];
+  const wanted = messageId.toLowerCase();
+  const summaries = await box.fetchSummaries(hits);
+  return summaries
+    .filter((s) => bareMessageId(s.envelope?.messageId)?.toLowerCase() === wanted)
+    .sort((a, b) => a.uid - b.uid);
+}
+
+/** UIDs of the messages whose Message-ID is exactly messageId, lowest first. */
+export async function exactMessageIdUids(
+  box: MailboxSession,
+  messageId: string,
+): Promise<number[]> {
+  return (await exactMessageIdSummaries(box, messageId)).map((s) => s.uid);
+}
 
 export function buildSearchQuery(p: Partial<SearchParams>): SearchQuery {
   const q: SearchQuery = {};
@@ -577,17 +643,4 @@ function decodeText(content: Buffer, contentType: string): string {
   }
 }
 
-/** Keeps a file name safe to write: no folders, no control characters, sane length. */
-export function safeFilename(name: string): string {
-  // posix.basename on every OS: on Windows, basename("a:b") would treat "a:" as a drive.
-  const cleaned = posix
-    .basename(name.replace(/\\/g, "/"))
-    // eslint-disable-next-line no-control-regex
-    .replace(/[\u0000-\u001f\u007f<>:"/\\|?*]/g, "_")
-    .replace(/^\.+/, "")
-    .trim();
-  if (!cleaned) return "attachment";
-  if (cleaned.length <= 150) return cleaned;
-  const ext = extname(cleaned).slice(0, 15);
-  return cleaned.slice(0, 150 - ext.length) + ext;
-}
+export { safeFilename };

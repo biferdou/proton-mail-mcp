@@ -85,6 +85,8 @@ describe("FolderService.resolve", () => {
     withMailbox: async () => {
       throw new Error("not used");
     },
+    createMailbox: async () => ({ created: true }),
+    append: async () => ({}),
     close: async () => {},
   } as ImapAdapter;
   const folders = new FolderService(imap);

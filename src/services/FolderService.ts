@@ -55,6 +55,8 @@ const SYSTEM_ORDER = [
 
 export class FolderService {
   private cache: { at: number; boxes: RawMailbox[] } | undefined;
+  /** Bumped by invalidate(), so a list fetched before it is never cached as fresh. */
+  private generation = 0;
 
   constructor(
     private readonly imap: ImapAdapter,
@@ -64,9 +66,22 @@ export class FolderService {
   /** Folder lists barely change, and several tools need one per call. */
   private async mailboxes(): Promise<RawMailbox[]> {
     if (this.cache && this.now() - this.cache.at < 30_000) return this.cache.boxes;
+    const generation = this.generation;
     const boxes = await this.imap.listMailboxes();
-    this.cache = { at: this.now(), boxes };
+    if (generation === this.generation) this.cache = { at: this.now(), boxes };
     return boxes;
+  }
+
+  /** The hierarchy delimiter the server uses. Bridge uses "/". */
+  async delimiter(): Promise<string> {
+    const boxes = await this.mailboxes();
+    return boxes.find((b) => b.delimiter)?.delimiter ?? "/";
+  }
+
+  /** Forget the cached folder list, e.g. after creating a folder or label. */
+  invalidate(): void {
+    this.generation++;
+    this.cache = undefined;
   }
 
   /** Path of the folder with this special-use role, such as \All or \Sent. */

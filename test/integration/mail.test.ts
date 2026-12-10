@@ -1,10 +1,11 @@
 /**
  * End-to-end tests against a real IMAP server (GreenMail in Docker).
  *
- *   docker run -d --name greenmail -p 3143:3143 \
+ *   docker run -d --name greenmail -p 3143:3143 -p 3025:3025 \
  *     -e GREENMAIL_OPTS='-Dgreenmail.setup.test.all -Dgreenmail.hostname=0.0.0.0 -Dgreenmail.users=test:secret@localhost -Dgreenmail.users.login=email' \
  *     greenmail/standalone:2.1.5
  *   npm run test:integration
+ *   docker rm -f greenmail   # when done
  */
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -16,6 +17,7 @@ import type { Config } from "../../src/config.js";
 import { FolderService } from "../../src/services/FolderService.js";
 import { MailService } from "../../src/services/MailService.js";
 import { formatMessage, formatSearchResult, formatThread } from "../../src/tools/mail-read.js";
+import { wipeAccount } from "./greenmail.js";
 import { decodeMessageId } from "../../src/util/ids.js";
 
 const host = process.env.GREENMAIL_HOST ?? "127.0.0.1";
@@ -150,19 +152,11 @@ describe.skipIf(process.env.GREENMAIL !== "1")("against GreenMail", () => {
   let downloads: string;
 
   beforeAll(async () => {
+    await wipeAccount(connect);
     admin = await connect();
     // Start from a clean mailbox every run.
-    for (const box of await admin.list()) {
-      if (box.path !== "INBOX") await admin.mailboxDelete(box.path).catch(() => undefined);
-    }
-    const lock = await admin.getMailboxLock("INBOX");
-    try {
-      await admin.messageDelete("1:*").catch(() => undefined);
-    } finally {
-      lock.release();
-    }
-    await admin.mailboxCreate("Sent");
-    await admin.mailboxCreate("Archive");
+    await admin.mailboxCreate("Sent").catch(() => undefined);
+    await admin.mailboxCreate("Archive").catch(() => undefined);
 
     await admin.append("INBOX", messages.hello, [], new Date("2026-12-01T09:00:00Z"));
     await admin.append("INBOX", messages.newsletter, ["\\Seen"], new Date("2026-12-02T10:00:00Z"));

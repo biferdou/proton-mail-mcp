@@ -29,6 +29,12 @@ class FakeImap implements ImapAdapter {
   async withMailbox<T>(): Promise<T> {
     throw new Error("not used");
   }
+  async createMailbox() {
+    return { created: true };
+  }
+  async append() {
+    return {};
+  }
   async close() {}
 }
 
@@ -73,5 +79,27 @@ describe("formatFolders", () => {
 
   it("handles an empty mailbox list", () => {
     expect(formatFolders([])).toBe("No folders found.");
+  });
+});
+
+describe("FolderService cache", () => {
+  it("does not cache a list that was fetched before invalidate()", async () => {
+    let release: (boxes: RawMailbox[]) => void = () => undefined;
+    let calls = 0;
+    const imap = {
+      listMailboxes: () => {
+        calls++;
+        if (calls === 1) return new Promise<RawMailbox[]>((r) => (release = r));
+        return Promise.resolve([box("INBOX"), box("Labels/Clients")]);
+      },
+    } as unknown as ImapAdapter;
+    const folders = new FolderService(imap);
+
+    const stale = folders.listFolders();
+    folders.invalidate(); // a label was created while the first list was in flight
+    release([box("INBOX")]);
+    await stale;
+
+    expect(await folders.resolve("Labels/Clients")).toBe("Labels/Clients");
   });
 });
